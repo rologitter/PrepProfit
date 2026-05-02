@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: prepprofit
+      POSTGRES_USER: ${DATABASE_USERNAME:-prepprofit}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:-prepprofit}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DATABASE_USERNAME:-prepprofit} -d prepprofit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  app:
+    build: .
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/prepprofit
+      DATABASE_USERNAME: ${DATABASE_USERNAME:-prepprofit}
+      DATABASE_PASSWORD: ${DATABASE_PASSWORD:-prepprofit}
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-long-secret-key-at-least-32-characters}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      JPA_DDL_AUTO: update
+      LOG_LEVEL: INFO
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
